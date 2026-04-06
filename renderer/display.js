@@ -27,11 +27,17 @@ function drawCommits(commits) {
   console.log(chalk.cyan.bold("  RECENT COMMITS"));
   drawLine();
 
+  if (!Array.isArray(commits) || commits.length === 0) {
+    console.log(chalk.gray("  No commits found."));
+    console.log("");
+    return;
+  }
+
   commits.forEach((commit) => {
-    const hash = chalk.yellow(commit.hash);
-    const author = chalk.green(commit.author.padEnd(15));
-    const time = chalk.gray(commit.time.padEnd(18));
-    const message = chalk.white(commit.message);
+    const hash = chalk.yellow(String(commit?.hash ?? "--------"));
+    const author = chalk.green(String(commit?.author ?? "Unknown").padEnd(15));
+    const time = chalk.gray(String(commit?.time ?? "Unknown time").padEnd(18));
+    const message = chalk.white(String(commit?.message ?? "(no message)"));
     console.log(`  ● ${hash}  ${author}  ${time}  ${message}`);
   });
 
@@ -43,14 +49,20 @@ function drawContributors(commits) {
   console.log(chalk.cyan.bold("  TOP CONTRIBUTORS"));
   drawLine();
 
-  // count commits per author
+  if (!Array.isArray(commits) || commits.length === 0) {
+    console.log(chalk.gray("  No contributor data."));
+    console.log("");
+    return;
+  }
+
   const counts = {};
   commits.forEach((c) => {
-    counts[c.author] = (counts[c.author] || 0) + 1;
+    const author = String(c?.author ?? "Unknown");
+    counts[author] = (counts[author] || 0) + 1;
   });
 
   const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-  const max = sorted[0][1];
+  const max = sorted.length ? sorted[0][1] : 1;
 
   sorted.forEach(([author, count], index) => {
     const bar = "█".repeat(Math.round((count / max) * 20));

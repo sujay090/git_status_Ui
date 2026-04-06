@@ -2,21 +2,45 @@ import { exec } from "node:child_process";
 
 function getLogs(limit = 10) {
   return new Promise((resolve, reject) => {
-    // %h = short hash, %an = author name, %ar = time ago, %s = subject (message)
-    const format = "--pretty=format:%h||%an||%ar||%s";
-    exec(`git log ${format} -${limit}`, (error, stdout, stderr) => {
+    const safeLimit = Number.isInteger(limit) && limit > 0 ? limit : 10;
+
+    // Use non-printable separators to avoid collisions with commit messages.
+    // field sep = \x1f, record sep = \x1e
+    const format = "--pretty=format:%h%x1f%an%x1f%ar%x1f%s%x1e";
+
+    exec(`git log ${format} -n ${safeLimit}`, (error, stdout, stderr) => {
       if (error) {
-        reject("Could not get git log.");
+        const msg = (stderr || error.message || "").trim();
+
+        // Unborn branch / no commits yet
+        if (
+          msg.includes("does not have any commits yet") ||
+          msg.includes("your current branch") ||
+          msg.includes("unknown revision")
+        ) {
+          resolve([]);
+          return;
+        }
+
+        reject(new Error(msg || "Could not get git log."));
         return;
       }
+
       const commits = stdout
-        .trim()
-        .split("\n")
+        .split("\x1e")
+        .map((row) => row.trim())
         .filter(Boolean)
-        .map((commit) => {
-          const [hash, author, time, ...subject] = commit.split("||");
-          return { hash, author, time, message: subject.join("||") };
+        .map((row) => {
+          const [hash = "", author = "", time = "", message = ""] =
+            row.split("\x1f");
+          return {
+            hash: hash.trim(),
+            author: author.trim() || "Unknown",
+            time: time.trim() || "Unknown time",
+            message: message.trim() || "(no message)",
+          };
         });
+
       resolve(commits);
     });
   });
